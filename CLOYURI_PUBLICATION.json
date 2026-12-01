@@ -1,0 +1,24 @@
+{
+  "path": "frameworks/native",
+  "repository": "cloyuri_android_frameworks_native",
+  "source_revision": "ea902c5a36eb3cd0d9b5000fc5864685cdc67cbd",
+  "history": "current source snapshot; upstream ancestry is not included",
+  "excluded_files": [],
+  "verified_upstream_test_keys": [
+    {
+      "path": "data/etc/apex/com.android.hardware.core_permissions.pem",
+      "blob": "7e2826dc8d9dcc353277b308ee0f06812ae30cd7",
+      "verification": "identical object in original platform upstream repository"
+    },
+    {
+      "path": "data/etc/apex/com.android.hardware.core_permissions.pk8",
+      "blob": "44978443647d7c33990b0436f92710b70a79239e",
+      "verification": "identical object in original platform upstream repository"
+    },
+    {
+      "path": "libs/binder/tests/rpc_fuzzer/server.key",
+      "blob": "743470eefd17ac32f342e9f4d74ce1305440b024",
+      "verification": "identical object in original platform upstream repository"
+    }
+  ]
+}
