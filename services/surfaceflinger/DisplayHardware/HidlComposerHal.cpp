@@ -45,6 +45,9 @@
 #include "HWC2.h"
 #include "Hal.h"
 
+#include <android-base/unique_fd.h>
+#include <fcntl.h>
+
 #include <algorithm>
 #include <cinttypes>
 
@@ -1565,16 +1568,72 @@ Error HidlComposer::getLuts(Display, const std::vector<sp<GraphicBuffer>>&,
     return Error::UNSUPPORTED;
 }
 
-Error HidlComposer::getReadbackBufferAttributes(Display, composer3::ReadbackBufferAttributes*) {
-    return Error::UNSUPPORTED;
+Error HidlComposer::getReadbackBufferAttributes(
+        Display display, composer3::ReadbackBufferAttributes* outAttributes) {
+    if (!mClient_2_2) {
+        return Error::UNSUPPORTED;
+    }
+    Error error = static_cast<Error>(kDefaultError);
+    const auto result =
+            mClient_2_2->getReadbackBufferAttributes(display,
+                    [&](const auto& halError, const auto& format, const auto& dataspace) {
+                        error = static_cast<Error>(halError);
+                        if (error == Error::NONE) {
+                            outAttributes->format = static_cast<decltype(outAttributes->format)>(format);
+                            outAttributes->dataspace =
+                                    static_cast<decltype(outAttributes->dataspace)>(dataspace);
+                        }
+                    });
+    return result.isOk() ? error : static_cast<Error>(kDefaultError);
 }
 
-Error HidlComposer::setReadbackBuffer(Display, const sp<GraphicBuffer>&, int) {
-    return Error::UNSUPPORTED;
+Error HidlComposer::setReadbackBuffer(Display display, const sp<GraphicBuffer>& buffer,
+                                      int acquireFence) {
+    base::unique_fd fence(acquireFence);
+    if (!mClient_2_2) {
+        return Error::UNSUPPORTED;
+    }
+
+    hidl_handle fenceHandle;
+    if (fence.ok()) {
+        auto* handle = native_handle_create(1, 0);
+        if (handle == nullptr) {
+            return Error::NO_RESOURCES;
+        }
+        handle->data[0] = fence.release();
+        fenceHandle.setTo(handle, true);
+    }
+    const hidl_handle bufferHandle(buffer ? buffer->getNativeBuffer()->handle : nullptr);
+    const auto result = mClient_2_2->setReadbackBuffer(display, bufferHandle, fenceHandle);
+    return result.isOk() ? static_cast<Error>(static_cast<V2_1::Error>(result))
+                         : static_cast<Error>(kDefaultError);
 }
 
-Error HidlComposer::getReadbackBufferFence(Display, int*) {
-    return Error::UNSUPPORTED;
+Error HidlComposer::getReadbackBufferFence(Display display, int* outReleaseFence) {
+    if (!mClient_2_2) {
+        return Error::UNSUPPORTED;
+    }
+    Error error = static_cast<Error>(kDefaultError);
+    base::unique_fd fence;
+    const auto result =
+            mClient_2_2->getReadbackBufferFence(display,
+                    [&](const auto& halError, const hidl_handle& fenceHandle) {
+                        error = static_cast<Error>(halError);
+                        const native_handle_t* handle = fenceHandle.getNativeHandle();
+                        if (error == Error::NONE && handle != nullptr && handle->numFds > 0) {
+                            fence.reset(fcntl(handle->data[0], F_DUPFD_CLOEXEC, 0));
+                            if (!fence.ok()) {
+                                error = Error::NO_RESOURCES;
+                            }
+                        }
+                    });
+    if (!result.isOk()) {
+        return static_cast<Error>(kDefaultError);
+    }
+    if (error == Error::NONE) {
+        *outReleaseFence = fence.release();
+    }
+    return error;
 }
 
 Error HidlComposer::getDisplayKnownVsyncSample(Display, composer3::VsyncSample*) {

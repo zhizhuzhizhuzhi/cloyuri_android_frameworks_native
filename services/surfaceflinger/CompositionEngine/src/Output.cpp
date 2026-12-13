@@ -1152,7 +1152,8 @@ compositionengine::Output::ColorProfile Output::pickColorProfile(
                 bestDataSpace = ui::Dataspace::V0_SRGB;
                 break;
             case ui::ColorMode::DISPLAY_P3:
-                bestDataSpace = ui::Dataspace::DISPLAY_P3;
+                // Allow P3 content without expanding sRGB-only frames into P3.
+                // Keep the visible layers' dataspace, including wider BT2020 content.
                 break;
                 // QTI_BEGIN: 2025-09-10: Display: sf:BT2020: Add BT2020 blending space support for
                 // BT2020 gamut

@@ -2420,8 +2420,21 @@ TEST_F(OutputUpdateColorProfileTest_ForceOutputColorOverrides, SRGB_Override_USE
             .execute();
 }
 
-TEST_F(OutputUpdateColorProfileTest_ForceOutputColorOverrides, DisplayP3_Override_Uses_DisplayP3) {
-    // Setting ui::ColorMode::DISPLAY_P3 overrides it with ui::Dataspace::DISPLAY_P3
+TEST_F(OutputUpdateColorProfileTest_ForceOutputColorOverrides, DisplayP3_Preserves_BT2020) {
+    verify().ifForceOutputColorMode(ui::ColorMode::DISPLAY_P3)
+            .thenExpectBestColorModeCallUses(ui::Dataspace::DISPLAY_BT2020)
+            .execute();
+}
+
+TEST_F(OutputUpdateColorProfileTest_ForceOutputColorOverrides, DisplayP3_SrgbContentStaysSrgb) {
+    mLayer1.mLayerFEState.dataspace = ui::Dataspace::V0_SRGB;
+    verify().ifForceOutputColorMode(ui::ColorMode::DISPLAY_P3)
+            .thenExpectBestColorModeCallUses(ui::Dataspace::V0_SRGB)
+            .execute();
+}
+
+TEST_F(OutputUpdateColorProfileTest_ForceOutputColorOverrides, DisplayP3_P3ContentStaysP3) {
+    mLayer1.mLayerFEState.dataspace = ui::Dataspace::DISPLAY_P3;
     verify().ifForceOutputColorMode(ui::ColorMode::DISPLAY_P3)
             .thenExpectBestColorModeCallUses(ui::Dataspace::DISPLAY_P3)
             .execute();

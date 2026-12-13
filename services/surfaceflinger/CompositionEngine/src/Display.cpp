@@ -20,6 +20,7 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 // QTI_END: 2023-03-06: Display: SF: Squash commit of SF Extensions.
+#include <android-base/properties.h>
 #include <android-base/stringprintf.h>
 #include <common/trace.h>
 #include <compositionengine/CompositionEngine.h>
@@ -34,6 +35,7 @@
 #include <compositionengine/impl/RenderSurface.h>
 // QTI_BEGIN: 2023-03-06: Display: SF: Squash commit of SF Extensions.
 #include <string>
+#include <string_view>
 // QTI_END: 2023-03-06: Display: SF: Squash commit of SF Extensions.
 #include <ui/DisplayId.h>
 
@@ -244,7 +246,18 @@ std::unique_ptr<compositionengine::OutputLayer> Display::createOutputLayer(
 // QTI_BEGIN: 2023-03-06: Display: SF: Squash commit of SF Extensions.
 
         const auto outputFilter = layerFE->getCompositionState()->outputFilter;
-        const bool needsMasking = outputFilter.toInternalDisplay || outputFilter.skipScreenshot;
+        // Skip-screenshot window surfaces can mix colored indicators with black corner masks.
+        // This software decoration buffer must keep its normal RGBA blending in HWC.
+        static const bool separateScreenshotExclusion =
+                base::GetBoolProperty("debug.sf.preserve_decor_colors", false);
+        const std::string_view layerName(layerFE->getDebugName());
+        const bool isColoredScreenDecor = separateScreenshotExclusion &&
+                (layerName.starts_with("VRI-ScreenDecorOverlay#") ||
+                 layerName.starts_with("VRI-ScreenDecorOverlayLeft#") ||
+                 layerName.starts_with("VRI-ScreenDecorOverlayRight#") ||
+                 layerName.starts_with("VRI-ScreenDecorOverlayBottom#"));
+        const bool needsMasking = outputFilter.toInternalDisplay ||
+                (outputFilter.skipScreenshot && !isColoredScreenDecor);
         const bool internalPhysicalDisplay = physicalDisplayId.has_value() &&
                 hwc.getDisplayConnectionType(*physicalDisplayId) == ui::DisplayConnectionType::Internal;
         if (needsMasking && internalPhysicalDisplay) {

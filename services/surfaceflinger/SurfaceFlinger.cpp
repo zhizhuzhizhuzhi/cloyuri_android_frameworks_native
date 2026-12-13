@@ -4189,6 +4189,18 @@ void SurfaceFlinger::onCompositionPresented(PhysicalDisplayId pacesetterId,
                                     desiredRatio = getIdealizedMaxHeadroom(snapshot.dataspace);
                                 }
 
+                                // Pass the transfer of the layer requesting the greatest headroom.
+                                static const bool kHonorHd217 = base::GetBoolProperty("ro.cloyuri.compat.hd217_panel", false);
+                                if (kHonorHd217 && desiredRatio >= info.maxDesiredHdrSdrRatio) {
+                                    constexpr int32_t kHonorHlg = 1 << 16;
+                                    const bool hlg = (snapshot.dataspace & ui::Dataspace::TRANSFER_MASK) ==
+                                            static_cast<int32_t>(ui::Dataspace::TRANSFER_HLG);
+                                    if (hlg && desiredRatio > info.maxDesiredHdrSdrRatio) {
+                                        info.flags |= kHonorHlg;
+                                    } else if (!hlg) {
+                                        info.flags &= ~kHonorHlg;
+                                    }
+                                }
                                 info.mergeDesiredRatio(desiredRatio);
                                 info.numberOfHdrLayers++;
                                 const auto displayFrame = outputLayer->getState().displayFrame;
@@ -11629,6 +11641,18 @@ void SurfaceFlinger::updateHdrInfos(
                             desiredRatio = getIdealizedMaxHeadroom(snapshot->dataspace);
                         }
 
+                        // Pass the transfer of the layer requesting the greatest headroom.
+                        static const bool kHonorHd217 = base::GetBoolProperty("ro.cloyuri.compat.hd217_panel", false);
+                        if (kHonorHd217 && desiredRatio >= hdrInfo.layerInfo.maxDesiredHdrSdrRatio) {
+                            constexpr int32_t kHonorHlg = 1 << 16;
+                            const bool hlg = (snapshot->dataspace & ui::Dataspace::TRANSFER_MASK) ==
+                                    static_cast<int32_t>(ui::Dataspace::TRANSFER_HLG);
+                            if (hlg && desiredRatio > hdrInfo.layerInfo.maxDesiredHdrSdrRatio) {
+                                hdrInfo.layerInfo.flags |= kHonorHlg;
+                            } else if (!hlg) {
+                                hdrInfo.layerInfo.flags &= ~kHonorHlg;
+                            }
+                        }
                         hdrInfo.layerInfo.mergeDesiredRatio(desiredRatio);
                         hdrInfo.layerInfo.numberOfHdrLayers++;
                         const auto displayFrame = outputLayer->getState().displayFrame;
